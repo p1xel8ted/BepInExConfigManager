@@ -18,7 +18,11 @@ using HarmonyLib;
 using UniverseLib.UI.Panels;
 using System.IO;
 #if CPP
+#if BIPUNITY
+using BepInEx.Unity.IL2CPP;
+#else
 using BepInEx.IL2CPP;
+#endif
 #endif
 
 namespace ConfigManager.UI
@@ -68,6 +72,79 @@ namespace ConfigManager.UI
         public override Vector2 DefaultAnchorMin => new(0.2f, 0.02f);
         public override Vector2 DefaultAnchorMax => new(0.8f, 0.98f);
 
+        public override void SetDefaultSizeAndPosition()
+        {
+            Rect.pivot = new Vector2(0.5f, 0.5f);
+
+            if (TryLoadPanelRect(out var localPos, out var anchorMin, out var anchorMax))
+            {
+                Rect.anchorMin = anchorMin;
+                Rect.anchorMax = anchorMax;
+                Rect.localPosition = localPos;
+            }
+            else
+            {
+                Rect.anchorMin = DefaultAnchorMin;
+                Rect.anchorMax = DefaultAnchorMax;
+                Rect.offsetMin = Vector2.zero;
+                Rect.offsetMax = Vector2.zero;
+            }
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(Rect);
+
+            EnsureValidPosition();
+            EnsureValidSize();
+            Dragger.OnEndResize();
+        }
+
+        public override void OnFinishDrag()
+        {
+            SavePanelRect();
+        }
+
+        public override void OnFinishResize()
+        {
+            SavePanelRect();
+        }
+
+        static void SavePanelRect()
+        {
+            if (Instance?.Rect == null) return;
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            var pos = Instance.Rect.localPosition;
+            var min = Instance.Rect.anchorMin;
+            var max = Instance.Rect.anchorMax;
+            ConfigManager.Panel_Rect.Value = string.Format(c,
+                "{0},{1},{2},{3},{4},{5}", pos.x, pos.y, min.x, min.y, max.x, max.y);
+        }
+
+        static bool TryLoadPanelRect(out Vector3 localPos, out Vector2 anchorMin, out Vector2 anchorMax)
+        {
+            localPos = default;
+            anchorMin = default;
+            anchorMax = default;
+
+            string val = ConfigManager.Panel_Rect?.Value;
+            if (string.IsNullOrEmpty(val)) return false;
+
+            string[] p = val.Split(',');
+            if (p.Length != 6) return false;
+
+            var c = System.Globalization.CultureInfo.InvariantCulture;
+            var s = System.Globalization.NumberStyles.Float;
+            if (float.TryParse(p[0], s, c, out float px) && float.TryParse(p[1], s, c, out float py)
+                && float.TryParse(p[2], s, c, out float minX) && float.TryParse(p[3], s, c, out float minY)
+                && float.TryParse(p[4], s, c, out float maxX) && float.TryParse(p[5], s, c, out float maxY))
+            {
+                localPos = new Vector3(px, py, 0);
+                anchorMin = new Vector2(minX, minY);
+                anchorMax = new Vector2(maxX, maxY);
+                return true;
+            }
+
+            return false;
+        }
+
         public static bool ShowMenu
         {
             get => uiBase != null && uiBase.Enabled;
@@ -78,6 +155,7 @@ namespace ConfigManager.UI
 
                 UniversalUI.SetUIActive(ConfigManager.GUID, value);
                 Instance.SetActive(value);
+                InputBlocker.SetBlocking(value);
             }
         }
 
@@ -145,12 +223,64 @@ namespace ConfigManager.UI
         {
             try
             {
-                configsToCached[sender as ConfigEntryBase].OnSettingChanged(sender, e);
+                if (sender is not ConfigEntryBase entry)
+                    return;
+
+                if (configsToCached.TryGetValue(entry, out var cached))
+                {
+                    cached.OnSettingChanged(sender, e);
+                }
+                else
+                {
+                    TryAddLateEntry(entry);
+                }
             }
             catch (Exception ex)
             {
                 ConfigManager.LogSource.LogWarning(ex);
             }
+        }
+
+        private static void TryAddLateEntry(ConfigEntryBase entry)
+        {
+            // Find the ConfigFileInfo that owns this entry's ConfigFile
+            ConfigFileInfo ownerInfo = null;
+            foreach (var kvp in ConfigFiles)
+            {
+                if (kvp.Value.RefConfigFile == entry.ConfigFile)
+                {
+                    ownerInfo = kvp.Value;
+                    break;
+                }
+            }
+
+            if (ownerInfo?.contentObj == null)
+                return;
+
+            CachedConfigEntry cache = new(entry, ownerInfo.contentObj);
+            cache.Enable();
+            configsToCached.Add(entry, cache);
+
+            bool advanced = false;
+            object[] tags = entry.Description?.Tags;
+            if (tags != null && tags.Any())
+            {
+                if (tags.Any(it => it is string s && s == "Advanced"))
+                {
+                    advanced = true;
+                }
+                else if (tags.FirstOrDefault(it => it.GetType().Name == "ConfigurationManagerAttributes") is object attributes)
+                {
+                    advanced = (bool?)attributes.GetType().GetField("IsAdvanced")?.GetValue(attributes) == true;
+                }
+            }
+
+            ownerInfo.Entries.Add(new EntryInfo(cache)
+            {
+                RefEntry = entry,
+                content = cache.UIroot,
+                IsHidden = advanced
+            });
         }
 
         internal static void SetupCategory(ConfigFile configFile, object plugin, BepInPlugin meta, bool isCoreConfig, bool forceAdvanced = false)

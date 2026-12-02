@@ -9,7 +9,7 @@
         <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
         <AllowedReferenceRelatedFileExtensions></AllowedReferenceRelatedFileExtensions>
-        <Configurations>Release_MONO;Release_IL2CPP;Release_IL2CPP_CoreCLR</Configurations>
+        <Configurations>Release_MONO;Release_IL2CPP;Release_IL2CPP_CoreCLR;Release_IL2CPP_Unity_CoreCLR</Configurations>
     </PropertyGroup>
 
     <!-- CONFIGURATIONS -->
@@ -25,6 +25,12 @@
         <DefineConstants>CPP,INTEROP</DefineConstants>
         <AssemblyName>BepInExConfigManager.Il2Cpp.CoreCLR</AssemblyName>
     </PropertyGroup>
+    <PropertyGroup Condition="'$(Configuration)' == 'Release_IL2CPP_Unity_CoreCLR'">
+        <OutputPath>..\Release\BepInExConfigManager.Il2Cpp.Unity.CoreCLR\plugins\</OutputPath>
+        <TargetFramework>net6</TargetFramework>
+        <DefineConstants>CPP,INTEROP,BIPUNITY</DefineConstants>
+        <AssemblyName>BepInExConfigManager.Il2Cpp.Unity.CoreCLR</AssemblyName>
+    </PropertyGroup>
     <PropertyGroup Condition="'$(Configuration)' == 'Release_Mono'">
         <TargetFramework>net35</TargetFramework>
         <OutputPath>..\Release\BepInExConfigManager.Mono\plugins\</OutputPath>
@@ -36,21 +42,37 @@
     <ItemGroup>
         <PackageReference Include="HarmonyX" Version="2.5.2" IncludeAssets="Compile" />
     </ItemGroup>
-    <!-- mono -->
+    <!-- mono UniverseLib (built from submodule) -->
     <ItemGroup Condition="'$(Configuration)'=='Release_Mono'">
-        <PackageReference Include="UniverseLib.Mono" Version="1.5.1" />
+        <Reference Include="UniverseLib">
+            <HintPath>..\UniverseLib\Release\UniverseLib.Mono\UniverseLib.Mono.dll</HintPath>
+            <Private>True</Private>
+        </Reference>
     </ItemGroup>
-    <!-- il2cpp Unhollower nuget -->
+    <!-- il2cpp Unhollower -->
     <ItemGroup Condition="'$(Configuration)'=='Release_IL2CPP'">
         <PackageReference Include="Il2CppAssemblyUnhollower.BaseLib" Version="0.4.22" IncludeAssets="Compile" />
-        <PackageReference Include="UniverseLib.IL2CPP.Unhollower" Version="1.5.1" />
+        <Reference Include="UniverseLib">
+            <HintPath>..\UniverseLib\Release\UniverseLib.Il2Cpp.Unhollower\UniverseLib.IL2CPP.Unhollower.dll</HintPath>
+            <Private>True</Private>
+        </Reference>
     </ItemGroup>
-    <!-- il2cpp Interop nuget -->
-    <ItemGroup Condition="'$(Configuration)'=='Release_IL2CPP_CoreCLR'">
+    <!-- il2cpp Interop -->
+    <ItemGroup Condition="'$(Configuration)'=='Release_IL2CPP_CoreCLR' or '$(Configuration)'=='Release_IL2CPP_Unity_CoreCLR'">
         <PackageReference Include="Il2CppInterop.Common" Version="1.0.0" IncludeAssets="Compile" />
         <PackageReference Include="Il2CppInterop.Runtime" Version="1.0.0" IncludeAssets="Compile" />
-        <PackageReference Include="UniverseLib.IL2CPP.Interop" Version="1.5.1" />
+        <Reference Include="UniverseLib">
+            <HintPath>..\UniverseLib\Release\UniverseLib.Il2Cpp.Interop\UniverseLib.BIE.IL2CPP.Interop.dll</HintPath>
+            <Private>True</Private>
+        </Reference>
     </ItemGroup>
+
+    <!-- PREBUILD: Build UniverseLib from submodule -->
+    <Target Name="PreBuild" BeforeTargets="PreBuildEvent">
+        <Exec Command="dotnet build ..\UniverseLib\src\UniverseLib.sln -c Release_IL2CPP_Unhollower" Condition="'$(Configuration)'=='Release_IL2CPP'" />
+        <Exec Command="dotnet build ..\UniverseLib\src\UniverseLib.sln -c Release_IL2CPP_Interop_BIE" Condition="'$(Configuration)'=='Release_IL2CPP_CoreCLR' or '$(Configuration)'=='Release_IL2CPP_Unity_CoreCLR'" />
+        <Exec Command="dotnet build ..\UniverseLib\src\UniverseLib.sln -c Release_Mono" Condition="'$(Configuration)'=='Release_Mono'" />
+    </Target>
 
     <!-- ASSEMBLY REFS -->
     <!-- mono -->
@@ -68,14 +90,25 @@
             <Private>False</Private>
         </Reference>
     </ItemGroup>
-    <!-- il2cpp -->
-    <ItemGroup Condition="'$(Configuration)'!='Release_Mono'">
+    <!-- il2cpp (old BepInEx 6) -->
+    <ItemGroup Condition="'$(Configuration)' == 'Release_IL2CPP' or '$(Configuration)' == 'Release_IL2CPP_CoreCLR'">
         <Reference Include="BepInEx.Core">
             <HintPath>..\lib\BepInEx.Core.dll</HintPath>
             <Private>False</Private>
         </Reference>
         <Reference Include="BepInEx.IL2CPP">
             <HintPath>..\lib\BepInEx.IL2CPP.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+    </ItemGroup>
+    <!-- il2cpp (new BepInEx 6 Unity) -->
+    <ItemGroup Condition="'$(Configuration)' == 'Release_IL2CPP_Unity_CoreCLR'">
+        <Reference Include="BepInEx.Core">
+            <HintPath>..\lib\bepinex_unity\BepInEx.Core.dll</HintPath>
+            <Private>False</Private>
+        </Reference>
+        <Reference Include="BepInEx.Unity.IL2CPP">
+            <HintPath>..\lib\bepinex_unity\BepInEx.Unity.IL2CPP.dll</HintPath>
             <Private>False</Private>
         </Reference>
     </ItemGroup>
@@ -119,7 +152,7 @@
         </Reference>
     </ItemGroup>
     <!-- il2cpp interop -->
-    <ItemGroup Condition="'$(Configuration)' == 'Release_IL2CPP_CoreCLR'">
+    <ItemGroup Condition="'$(Configuration)' == 'Release_IL2CPP_CoreCLR' or '$(Configuration)' == 'Release_IL2CPP_Unity_CoreCLR'">
         <Reference Include="Il2Cppmscorlib">
             <HintPath>..\lib\interop\Il2Cppmscorlib.dll</HintPath>
             <Private>False</Private>
@@ -157,10 +190,6 @@
             <Private>False</Private>
         </Reference>
     </ItemGroup>
-    <!-- ANALYZERS -->
-    <ItemGroup>
-        <Analyzer Include="..\packages\UniverseLib.Analyzers.1.0.4\analyzers\dotnet\cs\UniverseLib.Analyzers.dll" />
-    </ItemGroup>
     <!-- PROJECT REFERENCES -->
     <ItemGroup>
         <ProjectReference Include="..\src_patcher\BepInExConfigManager.Patcher.csproj">
@@ -168,6 +197,18 @@
             <PrivateAssets>all</PrivateAssets>
         </ProjectReference>
     </ItemGroup>
+    <Target Name="DeleteFileUnityCoreCLR" AfterTargets="Build" Condition="'$(Configuration)' == 'Release_IL2CPP_Unity_CoreCLR'">
+        <Delete Files="$(TargetDir)BepInExConfigManager.Il2Cpp.Patcher.dll" />
+        <Delete Files="$(TargetDir)BepInExConfigManager.Il2Cpp.Patcher.dll.config" />
+        <Delete Files="$(TargetDir)BepInExConfigManager.Il2Cpp.Patcher.pdb" />
+        <Delete Files="$(TargetDir)BepInExConfigManager.Il2Cpp.Unity.CoreCLR.deps.json" />
+        <Delete Files="$(TargetDir)BepInExConfigManager.Il2Cpp.Unity.CoreCLR.pdb" />
+        <Delete Files="$(TargetDir)UnityEngine.PhysicsModule.dll" />
+        <Delete Files="$(TargetDir)UniverseLib.BIE.IL2CPP.Interop.xml" />
+        <Delete Files="$(TargetDir)/../patchers/BepInExConfigManager.Il2Cpp.Patcher.deps.json" />
+        <Delete Files="$(TargetDir)/../patchers/BepInExConfigManager.Il2Cpp.Patcher.dll.config" />
+        <Delete Files="$(TargetDir)/../patchers/BepInExConfigManager.Il2Cpp.Patcher.pdb" />
+    </Target>
     <Target Name="DeleteFileCoreCLR" AfterTargets="Build" Condition="'$(Configuration)' == 'Release_IL2CPP_CoreCLR'">
         <Delete Files="$(TargetDir)BepInExConfigManager.Il2Cpp.Patcher.dll" /> 
         <Delete Files="$(TargetDir)BepInExConfigManager.Il2Cpp.Patcher.dll.config" /> 

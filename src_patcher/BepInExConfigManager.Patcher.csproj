@@ -6,7 +6,7 @@
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
-      <Configurations>Release_MONO;Release_IL2CPP;Release_IL2CPP_CoreCLR</Configurations>
+      <Configurations>Release_MONO;Release_IL2CPP;Release_IL2CPP_CoreCLR;Release_IL2CPP_Unity_CoreCLR</Configurations>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Release_Mono'">
     <TargetFramework>net35</TargetFramework>      
@@ -26,6 +26,12 @@
     <DefineConstants>CPP</DefineConstants>
     <AssemblyName>BepInExConfigManager.Il2Cpp.Patcher</AssemblyName>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release_IL2CPP_Unity_CoreCLR'">
+      <TargetFramework>net6</TargetFramework>
+    <OutputPath>..\Release\BepInExConfigManager.Il2Cpp.Unity.CoreCLR\patchers\</OutputPath>
+    <DefineConstants>CPP</DefineConstants>
+    <AssemblyName>BepInExConfigManager.Il2Cpp.Patcher</AssemblyName>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="HarmonyX" Version="2.5.2" />
   </ItemGroup>
@@ -36,7 +42,7 @@
       <Private>False</Private>
     </Reference>
   </ItemGroup>
-  <ItemGroup Condition="'$(Configuration)' != 'Release_Mono'">
+  <ItemGroup Condition="'$(Configuration)' == 'Release_IL2CPP' or '$(Configuration)' == 'Release_IL2CPP_CoreCLR'">
       <PackageReference Include="Mono.Cecil" Version="0.11.4" />
     <Reference Include="BepInEx.Core">
       <HintPath>..\lib\BepInEx.Core.dll</HintPath>
@@ -48,6 +54,21 @@
     </Reference>
     <Reference Include="BepInEx.IL2CPP">
       <HintPath>..\lib\BepInEx.IL2CPP.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'Release_IL2CPP_Unity_CoreCLR'">
+      <PackageReference Include="Mono.Cecil" Version="0.11.4" />
+    <Reference Include="BepInEx.Core">
+      <HintPath>..\lib\bepinex_unity\BepInEx.Core.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="BepInEx.Preloader.Core">
+      <HintPath>..\lib\bepinex_unity\BepInEx.Preloader.Core.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="BepInEx.Unity.IL2CPP">
+      <HintPath>..\lib\bepinex_unity\BepInEx.Unity.IL2CPP.dll</HintPath>
       <Private>False</Private>
     </Reference>
   </ItemGroup>

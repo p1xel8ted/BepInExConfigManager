@@ -16,6 +16,9 @@ using UnhollowerRuntimeLib;
 #if INTEROP
 using Il2CppInterop.Runtime.Injection;
 #endif
+#if BIPUNITY
+using BepInEx.Unity.IL2CPP;
+#endif
 
 namespace ConfigManager
 {
@@ -23,6 +26,8 @@ namespace ConfigManager
     public class ConfigManager
 #if MONO
         : BaseUnityPlugin
+#elif BIPUNITY
+        : BepInEx.Unity.IL2CPP.BasePlugin
 #else
         : BepInEx.IL2CPP.BasePlugin
 #endif
@@ -30,7 +35,7 @@ namespace ConfigManager
         public const string GUID = "com.sinai.BepInExConfigManager";
         public const string NAME = "BepInExConfigManager";
         public const string AUTHOR = "Sinai";
-        public const string VERSION = "1.3.0";
+        public const string VERSION = "2.0.0";
 
         public static ConfigManager Instance { get; private set; }
 
@@ -50,6 +55,7 @@ namespace ConfigManager
         internal static ConfigEntry<bool> Auto_Save_Configs;
         internal static ConfigEntry<float> Startup_Delay;
         internal static ConfigEntry<bool> Disable_EventSystem_Override;
+        internal static ConfigEntry<string> Panel_Rect;
 
 #if MONO
         internal void Awake()
@@ -109,6 +115,7 @@ namespace ConfigManager
         private static void LateInit()
         {
             UIManager.Init();
+            InputBlocker.Init();
         }
 
         public static void DoUpdate()
@@ -127,7 +134,7 @@ namespace ConfigManager
                 new ConfigDescription("The toggle for the Config Manager menu"));
 
             Auto_Save_Configs = Instance.Config.Bind(new ConfigDefinition(CTG, "Auto-save settings"),
-                false,
+                true,
                 new ConfigDescription("Automatically save settings after changing them? This will mean the undo feature will be unavailable."));
             Auto_Save_Configs.SettingChanged += Auto_Save_Configs_SettingChanged;
 
@@ -143,6 +150,9 @@ namespace ConfigManager
             Disable_EventSystem_Override = Instance.Config.Bind(CTG, "Disable EventSystem Override", false,
                 "Disables the overriding of the EventSystem from the game, if you experience issues with UI Input.");
             Disable_EventSystem_Override.SettingChanged += Disable_EventSystem_Override_SettingChanged;
+
+            Panel_Rect = Instance.Config.Bind(CTG, "Panel Rect", "",
+                "Saved panel position and size. Clear to reset to default.");
 
             // InitTest();
         }
