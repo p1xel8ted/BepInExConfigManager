@@ -123,6 +123,8 @@ namespace ConfigManager
             if (UIManager.uiBase == null)
                 return;
 
+            UIManager.CheckScreenSize();
+
             if (InputManager.GetKeyDown(Main_Menu_Toggle.Value))
                 UIManager.ShowMenu = !UIManager.ShowMenu;
         }

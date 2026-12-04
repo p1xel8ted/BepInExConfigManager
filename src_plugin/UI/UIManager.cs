@@ -67,8 +67,10 @@ namespace ConfigManager.UI
 
         internal static UIBase uiBase;
         public override string Name => $"<b>{ConfigManager.NAME}</b> <i>{ConfigManager.VERSION}</i>";
-        public override int MinWidth => 750;
-        public override int MinHeight => 750;
+        // Never larger than the screen, so the panel still fits a small or very short window.
+        public override int MinWidth => Math.Min(750, Screen.width - ScreenMargin);
+        public override int MinHeight => Math.Min(750, Screen.height - ScreenMargin);
+        const int ScreenMargin = 20;
         public override Vector2 DefaultAnchorMin => new(0.2f, 0.02f);
         public override Vector2 DefaultAnchorMax => new(0.8f, 0.98f);
 
@@ -80,21 +82,66 @@ namespace ConfigManager.UI
             {
                 Rect.anchorMin = anchorMin;
                 Rect.anchorMax = anchorMax;
+                Rect.offsetMin = Vector2.zero;
+                Rect.offsetMax = Vector2.zero;
                 Rect.localPosition = localPos;
             }
             else
             {
-                Rect.anchorMin = DefaultAnchorMin;
-                Rect.anchorMax = DefaultAnchorMax;
-                Rect.offsetMin = Vector2.zero;
-                Rect.offsetMax = Vector2.zero;
+                UseDefaultRect();
             }
 
             LayoutRebuilder.ForceRebuildLayoutImmediate(Rect);
 
-            EnsureValidPosition();
+            // A saved position from another screen size can leave the panel out of reach.
+            if (!FitsScreen())
+            {
+                UseDefaultRect();
+                LayoutRebuilder.ForceRebuildLayoutImmediate(Rect);
+            }
+
             EnsureValidSize();
             Dragger.OnEndResize();
+
+            lastScreenWidth = Screen.width;
+            lastScreenHeight = Screen.height;
+        }
+
+        void UseDefaultRect()
+        {
+            Rect.anchorMin = DefaultAnchorMin;
+            Rect.anchorMax = DefaultAnchorMax;
+            Rect.offsetMin = Vector2.zero;
+            Rect.offsetMax = Vector2.zero;
+        }
+
+        // True when the panel is no bigger than the screen, its title bar is on screen and
+        // enough of its width is showing to grab.
+        bool FitsScreen()
+        {
+            float halfW = Screen.width * 0.5f;
+            float halfH = Screen.height * 0.5f;
+            Vector3 pos = Rect.localPosition;
+            float width = Rect.rect.width;
+            float height = Rect.rect.height;
+            float left = pos.x - width * Rect.pivot.x;
+            float top = pos.y + height * (1f - Rect.pivot.y);
+
+            if (width > Screen.width || height > Screen.height) return false;
+            if (top > halfH || top - 50f < -halfH) return false;
+            return left + width - 100f > -halfW && left + 100f < halfW;
+        }
+
+        static int lastScreenWidth;
+        static int lastScreenHeight;
+
+        // Lays the panel out again when the game changes resolution or window size.
+        internal static void CheckScreenSize()
+        {
+            if (Instance?.Rect == null) return;
+            if (Screen.width == lastScreenWidth && Screen.height == lastScreenHeight) return;
+
+            Instance.SetDefaultSizeAndPosition();
         }
 
         public override void OnFinishDrag()
